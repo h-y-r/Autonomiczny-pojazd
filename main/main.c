@@ -1,6 +1,7 @@
 //pamiętaj o odkomentowaniu takich rzeczy jak hall, dostosowywania pozycji pojazdu do kierunku, warunek początkowy (start)
 
 #include <stdio.h>
+#include <stdlib.h>
 #include "freertos/FreeRTOS.h" 
 #include "freertos/task.h"
 #include "driver/gpio.h"
@@ -276,6 +277,10 @@ static void IO_Handler(void *Data_struct) {
                 break;
             }
     }
+}
+int compare (const void * a, const void * b)
+{
+  return ( *(int*)a - *(int*)b );
 }
 
 void I2C_Task(void *pvParameter)
@@ -959,8 +964,9 @@ void app_main()
         ble_uart_send((unsigned char*) &offset, sizeof((unsigned char*) &offset));
 
         static int hall_readings[HALL_SAMPLE_COUNT] = {0};
+        static int hall_readings_sorted[HALL_SAMPLE_COUNT] = {0};
         static int hall_index = 0;
-        static int hall_sum = 0;
+        static int hall_median = 0;
         static int hall_detections = 0;
 
         bool na_planszy = true;
@@ -1039,15 +1045,23 @@ void app_main()
             adc_oneshot_read(adc1_handle, HALL_ADC, &hall_adc_reading);
             hall_adc_reading -= offset;
 
-            hall_sum -= hall_readings[hall_index];
+            //hall_sum -= hall_readings[hall_index];
             hall_readings[hall_index] = hall_adc_reading;
-            hall_sum += hall_adc_reading;
+            //hall_sum += hall_adc_reading;
             hall_index = (hall_index + 1) % HALL_SAMPLE_COUNT;
+            
+            for(int i =0; i<HALL_SAMPLE_COUNT; i++){
+                hall_readings_sorted[i] = hall_readings[i];
+            }
 
-            int avg_reading = hall_sum / HALL_SAMPLE_COUNT;
+            qsort(hall_readings_sorted, HALL_SAMPLE_COUNT, sizeof(int), compare);
+            hall_median = hall_readings_sorted[HALL_SAMPLE_COUNT/2];
+
+
+           // int avg_reading = hall_sum / HALL_SAMPLE_COUNT;
             
 //						printf("%d\n", hall_adc_reading);
-            if(abs(avg_reading) > HALL_THRESHOLD) {
+            if(abs(hall_median) > HALL_THRESHOLD) {
                 hall_detections++;
                 if(hall_detections >= HALL_CONSECUTIVE) {
                     // True detection - handle finish line
@@ -1322,27 +1336,35 @@ void app_main()
                     
                     while (!przejscie){
 						//printf("1\n");
-						int hall_adc_reading = 0;
-			            adc_oneshot_read(adc1_handle, HALL_ADC, &hall_adc_reading);
-						hall_adc_reading -= offset;
-//						printf("%d\n", hall_adc_reading);
-						if(hall_adc_reading < -70 || hall_adc_reading > 70) // przy -60 i 60 też działał, ale mylił niektóre miejsca na polu jako meta  
-						// a -80 i 80 nie myli tych puntów, ale nie wykrywa całej linii mety (może na nią niezareagować)
-						// a -30 i 30 na II pietrze było ok
-						// odlegóść halla (scalaka) od podłoża to 3-4 mm
-			            {
-							hall_state++;
-						}
-						else
-						{
-							hall_state = 0;
-						}
-						if(hall_state>1)
-						{
-//							printf("wykrycie mety\n");
-		                    sterowanie_silnikami("stop");
-		                    while(1);
-						}
+                        hall_adc_reading = 0;
+                        adc_oneshot_read(adc1_handle, HALL_ADC, &hall_adc_reading);
+                        hall_adc_reading -= offset;
+
+                        //hall_sum -= hall_readings[hall_index];
+                        hall_readings[hall_index] = hall_adc_reading;
+                        //hall_sum += hall_adc_reading;
+                        hall_index = (hall_index + 1) % HALL_SAMPLE_COUNT;
+                        
+                        for(int i =0; i<HALL_SAMPLE_COUNT; i++){
+                            hall_readings_sorted[i] = hall_readings[i];
+                        }
+                        qsort(hall_readings_sorted, HALL_SAMPLE_COUNT, sizeof(int), compare);
+                        hall_median = hall_readings_sorted[HALL_SAMPLE_COUNT/2];
+
+
+                    // int avg_reading = hall_sum / HALL_SAMPLE_COUNT;
+                        
+            //						printf("%d\n", hall_adc_reading);
+                        if(abs(hall_median) > HALL_THRESHOLD) {
+                            hall_detections++;
+                            if(hall_detections >= HALL_CONSECUTIVE) {
+                                // True detection - handle finish line
+                                sterowanie_silnikami("stop");
+                                while(1);
+                            }
+                        } else {
+                            hall_detections = 0;
+                        }
 		                
 		                int odb_kat_adc_reading = 0;
 			            adc_oneshot_read(adc1_handle, ODB_KAT_ADC, &odb_kat_adc_reading);			            
@@ -1553,7 +1575,7 @@ void app_main()
 
                 } else {
                     if(zygzak_start){
-                        tick_start = 23;
+                        tick_start = 20;
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         while((tickCount2 - tickCount) < tick_start) {
@@ -1562,7 +1584,7 @@ void app_main()
                         }
                         obecny_obrot -= 90;
                         sterowanie_silnikami("stop");
-                        vTaskDelay(200/portTICK_PERIOD_MS);
+                        vTaskDelay(400/portTICK_PERIOD_MS);
                         zygzak_start = false;
                     }
                     if(!zygzak_waitfor_hall){
@@ -1573,12 +1595,11 @@ void app_main()
                         }
                     } else {
                         if(zygzak_waitfor_hall_start){
-                            pcnt_unit_get_count(pcnt_unit, &tickCount);
+                            pseudotimer=0;
                             zygzak_waitfor_hall_start = false;
                         }
                         sterowanie_silnikami("stop");
-                        pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                        if(tickCount2 >= tickCount + 50){
+                        if(pseudotimer>=50000){
                             zygzak_waitfor_hall = false;
                             zygzak_start = true;
                             jazda_do_granicy = false;
@@ -1590,7 +1611,10 @@ void app_main()
                                pcnt_unit_get_count(pcnt_unit, &tickCount2);
                            }
                            obecny_obrot += 90;
+                           pseudotimer = 0;
                            sterowanie_silnikami("stop"); 
+                        } else {
+                            pseudotimer++;
                         }
                     }
                 }
