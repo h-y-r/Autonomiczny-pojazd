@@ -1,5 +1,5 @@
 //pamiętaj o odkomentowaniu takich rzeczy jak hall, dostosowywania pozycji pojazdu do kierunku, warunek początkowy (start)
-//git test
+
 #include <stdio.h>
 #include "freertos/FreeRTOS.h" 
 #include "freertos/task.h"
@@ -88,6 +88,11 @@ static uint16_t tx_handle;
 #define SZCZEL_GPIO 41 				// gpio dla czujnika szczelinowego (na esp devkitv1 nie dziala dla gpio18)
 #define PCNT_LOW_LIMIT  -1
 #define PCNT_HIGH_LIMIT 10240 // liczy do 5120 cm, czyli 51 m
+
+#define HALL_SAMPLE_COUNT 5
+#define HALL_THRESHOLD 70
+#define HALL_CONSECUTIVE 3
+
 float travelled_distance;
 float prev_distance = 0;
 
@@ -945,13 +950,18 @@ void app_main()
         int readings;
         int offset = 0;
 
-        for(int i = 0; i<5; i++){
+        for(int i = 0; i<10; i++){
             adc_oneshot_read(adc1_handle, HALL_ADC, &readings);
-            readings-=1980;
             offset += readings;
-            vTaskDelay(200/portTICK_PERIOD_MS);
+            vTaskDelay(100/portTICK_PERIOD_MS);
         }
-        offset = offset/5;
+        offset = offset/10;
+        ble_uart_send((unsigned char*) &offset, sizeof((unsigned char*) &offset));
+
+        static int hall_readings[HALL_SAMPLE_COUNT] = {0};
+        static int hall_index = 0;
+        static int hall_sum = 0;
+        static int hall_detections = 0;
 
         bool na_planszy = true;
         bool przejscie = false;
@@ -969,6 +979,7 @@ void app_main()
         bool zygzak_start = true;
         bool zygzak_waitfor_hall = false;
         bool zygzak_waitfor_hall_start = true;
+        int pseudotimer = 0;
         //long long hall_offset;
 			
         while(1)
@@ -1026,24 +1037,25 @@ void app_main()
 //            akcja = PROSTO;
            int hall_adc_reading = 0;
             adc_oneshot_read(adc1_handle, HALL_ADC, &hall_adc_reading);
-            hall_adc_reading -= (1980 + offset);
+            hall_adc_reading -= offset;
+
+            hall_sum -= hall_readings[hall_index];
+            hall_readings[hall_index] = hall_adc_reading;
+            hall_sum += hall_adc_reading;
+            hall_index = (hall_index + 1) % HALL_SAMPLE_COUNT;
+
+            int avg_reading = hall_sum / HALL_SAMPLE_COUNT;
+            
 //						printf("%d\n", hall_adc_reading);
-            if(hall_adc_reading < -70 || hall_adc_reading > 70) // przy -60 i 60 też działał, ale mylił niektóre miejsca na polu jako meta  
-            // a -80 i 80 nie myli tych puntów, ale nie wykrywa całej linii mety (może na nią niezareagować)
-            // a -30 i 30 na II pietrze było ok
-            // odlegóść halla (scalaka) od podłoża to 3-4 mm
-            {
-                hall_state++;
-            }
-            else
-            {
-                hall_state = 0;
-            }
-            if(hall_state>1)
-            {
-//							printf("wykrycie mety\n");
-                sterowanie_silnikami("stop");
-                while(1);
+            if(abs(avg_reading) > HALL_THRESHOLD) {
+                hall_detections++;
+                if(hall_detections >= HALL_CONSECUTIVE) {
+                    // True detection - handle finish line
+                    sterowanie_silnikami("stop");
+                    while(1);
+                }
+            } else {
+                hall_detections = 0;
             }
 
             switch(akcja){
@@ -1312,7 +1324,7 @@ void app_main()
 						//printf("1\n");
 						int hall_adc_reading = 0;
 			            adc_oneshot_read(adc1_handle, HALL_ADC, &hall_adc_reading);
-						hall_adc_reading -= (1980 + offset);
+						hall_adc_reading -= offset;
 //						printf("%d\n", hall_adc_reading);
 						if(hall_adc_reading < -70 || hall_adc_reading > 70) // przy -60 i 60 też działał, ale mylił niektóre miejsca na polu jako meta  
 						// a -80 i 80 nie myli tych puntów, ale nie wykrywa całej linii mety (może na nią niezareagować)
@@ -1383,10 +1395,10 @@ void app_main()
 	                    akcja = AWARYJNY_START;
                         // sterowanie_silnikami("stop");
 	                    // vTaskDelay(500/portTICK_PERIOD_MS);
-                        // sterowanie_silnikami("prosto");
+                        // sterowanie_silnikami("przod");
                         // vTaskDelay(500/portTICK_PERIOD_MS);
                         // sterowanie_silnikami("stop");
-                        // break;
+                        break;
 					}
 //					if(odb_kat_state && na_planszy)
 //			        {
@@ -1529,10 +1541,10 @@ void app_main()
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         zygzak_start = false;
                     }
-                    sterowanie_silnikami("prosto");
+                    sterowanie_silnikami("przod");
                     pcnt_unit_get_count(pcnt_unit, &tickCount2);
                     if(tickCount2 >= tickCount + 40){
-                        jazda_do_granicy = false;
+                        jazda_do_granicy = true;
                         zygzak_start = true;
                     }
                     if(odb_kat_state){
@@ -1551,9 +1563,10 @@ void app_main()
                         obecny_obrot -= 90;
                         sterowanie_silnikami("stop");
                         vTaskDelay(200/portTICK_PERIOD_MS);
+                        zygzak_start = false;
                     }
                     if(!zygzak_waitfor_hall){
-                        sterowanie_silnikami("prosto");
+                        sterowanie_silnikami("przod");
                         if(odb_kat_state){
                             zygzak_waitfor_hall = true;
                             zygzak_waitfor_hall_start = true;
@@ -1605,10 +1618,10 @@ void app_main()
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         zygzak_start = false;
                     }
-                    sterowanie_silnikami("prosto");
+                    sterowanie_silnikami("przod");
                     pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                    if(tickCount2 >= tickCount + 40){
-                        jazda_do_granicy = false;
+                    if(tickCount2 >= tickCount + 20){
+                        jazda_do_granicy = true;
                         zygzak_start = true;
                     }
                     if(odb_kat_state){
@@ -1629,23 +1642,24 @@ void app_main()
                         vTaskDelay(200/portTICK_PERIOD_MS);
                     }
                     if(!zygzak_waitfor_hall){
-                        sterowanie_silnikami("prosto");
+                        sterowanie_silnikami("przod");
                         if(odb_kat_state){
                             zygzak_waitfor_hall = true;
                             zygzak_waitfor_hall_start = true;
                         }
                     } else {
                         if(zygzak_waitfor_hall_start){
-                            pcnt_unit_get_count(pcnt_unit, &tickCount);
+                            pseudotimer = 0;
                             zygzak_waitfor_hall_start = false;
                         }
                         sterowanie_silnikami("stop");
-                        pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                        if(tickCount2 >= tickCount + 50){
+                        //pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                        if(pseudotimer >= 100){
                             zygzak_waitfor_hall = false;
                             zygzak_start = true;
                             jazda_do_granicy = false;
                             tick_start = 23;
+                            pseudotimer=0;
                            pcnt_unit_get_count(pcnt_unit, &tickCount);
                            pcnt_unit_get_count(pcnt_unit, &tickCount2);
                            while((tickCount2 - tickCount) < tick_start) {
@@ -1654,6 +1668,9 @@ void app_main()
                            }
                            obecny_obrot -= 90;
                            sterowanie_silnikami("stop"); 
+                        } else {
+                            pseudotimer++;
+                            if(pseudotimer%10==0){ble_uart_send((unsigned char*) &pseudotimer, sizeof((unsigned char*) &pseudotimer));}
                         }
                     }
                 }
