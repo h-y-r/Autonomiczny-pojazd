@@ -1502,39 +1502,44 @@ void app_main()
                     
                 break;
             case AWARYJNY_START:
-                na_planszy = true;
-                usuwanie_tickow_skret(&roznica, start_przod);
-                obrot_przed_skret = obecny_obrot;
-                skret = true;
-                sterowanie_silnikami("stop");
-                vTaskDelay(1000/portTICK_PERIOD_MS);
-                if(pozycja.y<(trasa*pozycja.x)-10){
-                    tick_start = 23;
-                    pcnt_unit_get_count(pcnt_unit, &tickCount);
-                    pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                    while((tickCount2 - tickCount) < tick_start) {
-                        sterowanie_silnikami("prawo");
-                        pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                    }
+                if(pseudotimer >=30000){
+                    na_planszy = true;
+                    usuwanie_tickow_skret(&roznica, start_przod);
+                    obrot_przed_skret = obecny_obrot;
+                    skret = true;
                     sterowanie_silnikami("stop");
-                    obecny_obrot -= 90;
-                    akcja = AWARYJNY_JAZDA_PRAWO;
-                } else {
-                    tick_start = 40;
-                    pcnt_unit_get_count(pcnt_unit, &tickCount);
-                    pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                    while((tickCount2 - tickCount) < tick_start) {
-                        sterowanie_silnikami("prawo");
+                    vTaskDelay(1000/portTICK_PERIOD_MS);
+                    if(pozycja.y<(trasa*pozycja.x)-10){
+                        tick_start = 23;
+                        pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                        while((tickCount2 - tickCount) < tick_start) {
+                            sterowanie_silnikami("prawo");
+                            pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                        }
+                        sterowanie_silnikami("stop");
+                        obecny_obrot -= 90;
+                        akcja = AWARYJNY_JAZDA_PRAWO;
+                    } else {
+                        tick_start = 40;
+                        pcnt_unit_get_count(pcnt_unit, &tickCount);
+                        pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                        while((tickCount2 - tickCount) < tick_start) {
+                            sterowanie_silnikami("prawo");
+                            pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                        }
+                        sterowanie_silnikami("stop"); 
+                        obecny_obrot -= 180;
+                        akcja = AWARYJNY_JAZDA_LEWO;
                     }
-                    sterowanie_silnikami("stop"); 
-                    obecny_obrot -= 180;
-                    akcja = AWARYJNY_JAZDA_LEWO;
+                    jazda_do_granicy = false;
+                    zygzak_start = true;
+                    awaria_wyznaczono_kierunek = true;
+                    ble_uart_send((unsigned char*)"awaria", sizeof((unsigned char*)"awaria"));
+                    pseudotimer = 0;
+                } else{
+                    pseudotimer++;
                 }
-                jazda_do_granicy = false;
-                zygzak_start = true;
-                awaria_wyznaczono_kierunek = true;
-                ble_uart_send((unsigned char*)"awaria", sizeof((unsigned char*)"awaria"));
 
                 for(int i = 1; i<4; i++){
                    if(Ultrasonic_data.Distance[i]/58.0 <= 20.0){
@@ -1599,7 +1604,7 @@ void app_main()
                             zygzak_waitfor_hall_start = false;
                         }
                         sterowanie_silnikami("stop");
-                        if(pseudotimer>=50000){
+                        if(pseudotimer>=30000){
                             zygzak_waitfor_hall = false;
                             zygzak_start = true;
                             jazda_do_granicy = false;
@@ -1678,7 +1683,7 @@ void app_main()
                         }
                         sterowanie_silnikami("stop");
                         //pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                        if(pseudotimer >= 100){
+                        if(pseudotimer >= 30000){
                             zygzak_waitfor_hall = false;
                             zygzak_start = true;
                             jazda_do_granicy = false;
