@@ -91,7 +91,7 @@ static uint16_t tx_handle;
 #define PCNT_HIGH_LIMIT 10240 // liczy do 5120 cm, czyli 51 m
 
 #define HALL_SAMPLE_COUNT 5
-#define HALL_THRESHOLD 80
+#define HALL_THRESHOLD 110
 #define HALL_CONSECUTIVE 3
 
 #define ODB_THRESHOLD 70
@@ -965,6 +965,8 @@ void app_main()
         offset = offset/10;
         ble_uart_send((unsigned char*) &offset, sizeof((unsigned char*) &offset));
 
+
+        int obroty_hall = 0;
         int hall_adc_reading = 0;
         static int hall_readings[HALL_SAMPLE_COUNT] = {0};
         static int hall_readings_sorted[HALL_SAMPLE_COUNT] = {0};
@@ -1030,6 +1032,8 @@ void app_main()
 //            }
 //            send_cnt++;
 
+
+
             if(start){
                     tick_start = kat_do_mety/4.5;
                     obecny_obrot = kat_do_mety;
@@ -1045,36 +1049,28 @@ void app_main()
                     akcja = PROSTO;
             }
 //            akcja = PROSTO;
-//            int hall_adc_reading = 0;
-//             adc_oneshot_read(adc1_handle, HALL_ADC, &hall_adc_reading);
-//             hall_adc_reading -= offset;
 
-//             //hall_sum -= hall_readings[hall_index];
-//             hall_readings[hall_index] = hall_adc_reading;
-//             //hall_sum += hall_adc_reading;
-//             hall_index = (hall_index + 1) % HALL_SAMPLE_COUNT;
+        //     sterowanie_silnikami("stop");
+        //    int hall_adc_reading = 0;
+        //     adc_oneshot_read(adc1_handle, HALL_ADC, &hall_adc_reading);
+        //     hall_adc_reading -= offset;
+
+        //     //hall_sum -= hall_readings[hall_index];
+        //     hall_readings[hall_index] = hall_adc_reading;
+        //     //hall_sum += hall_adc_reading;
+        //     hall_index = (hall_index + 1) % HALL_SAMPLE_COUNT;
             
-//             for(int i =0; i<HALL_SAMPLE_COUNT; i++){
-//                 hall_readings_sorted[i] = hall_readings[i];
-//             }
+        //     for(int i =0; i<HALL_SAMPLE_COUNT; i++){
+        //         hall_readings_sorted[i] = hall_readings[i];
+        //     }
 
-//             qsort(hall_readings_sorted, HALL_SAMPLE_COUNT, sizeof(int), compare);
-//             hall_median = hall_readings_sorted[HALL_SAMPLE_COUNT/2];
+        //    qsort(hall_readings_sorted, HALL_SAMPLE_COUNT, sizeof(int), compare);
+        //     hall_median = hall_readings_sorted[HALL_SAMPLE_COUNT/2];
+        //     printf("HALL: %d", hall_median);
+        //     vTaskDelay(100/portTICK_PERIOD_MS);
 
 
-//            // int avg_reading = hall_sum / HALL_SAMPLE_COUNT;
-            
-// //						printf("%d\n", hall_adc_reading);
-//             if(abs(hall_median) > HALL_THRESHOLD) {
-//                 hall_detections++;
-//                 if(hall_detections >= HALL_CONSECUTIVE) {
-//                     // True detection - handle finish line
-//                     sterowanie_silnikami("stop");
-//                     while(1);
-//                 }
-//             } else {
-//                 hall_detections = 0;
-//             }
+
 
             switch(akcja){
                 case OMIJANIE_LEWO:                
@@ -1438,7 +1434,7 @@ void app_main()
                     
                 break;
             case AWARYJNY_START:
-                if(pseudotimer >=40000){
+                if(pseudotimer >=10000){
                     na_planszy = true;
                     usuwanie_tickow_skret(&roznica, start_przod);
                     obrot_przed_skret = obecny_obrot;
@@ -1473,6 +1469,7 @@ void app_main()
                     awaria_wyznaczono_kierunek = true;
                     ble_uart_send((unsigned char*)"awaria", sizeof((unsigned char*)"awaria"));
                     pseudotimer = 0;
+                    obroty_hall = 0;
                 } else{
                     pseudotimer++;
                     hall_adc_reading = 0;
@@ -1503,6 +1500,22 @@ void app_main()
                             while(1);
                         }
                     } else {
+                        if(pseudotimer == 10000 && obroty_hall < 4){
+                            usuwanie_tickow_skret(&roznica, start_przod);
+                            obrot_przed_skret = obecny_obrot;
+                            skret = true;
+                            tick_start = 23;
+                            pcnt_unit_get_count(pcnt_unit, &tickCount);
+                            pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                            while((tickCount2 - tickCount) < tick_start) {
+                                sterowanie_silnikami("prawo");
+                                pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                            }
+                            sterowanie_silnikami("stop");
+                            obecny_obrot -= 90;
+                            obroty_hall++;
+                            pseudotimer = 0;
+                        }
                         hall_detections = 0;
                     }
                 }
