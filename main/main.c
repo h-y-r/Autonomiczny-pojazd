@@ -91,8 +91,10 @@ static uint16_t tx_handle;
 #define PCNT_HIGH_LIMIT 10240 // liczy do 5120 cm, czyli 51 m
 
 #define HALL_SAMPLE_COUNT 5
-#define HALL_THRESHOLD 70
+#define HALL_THRESHOLD 80
 #define HALL_CONSECUTIVE 3
+
+#define ODB_THRESHOLD 70
 
 float travelled_distance;
 float prev_distance = 0;
@@ -963,6 +965,7 @@ void app_main()
         offset = offset/10;
         ble_uart_send((unsigned char*) &offset, sizeof((unsigned char*) &offset));
 
+        int hall_adc_reading = 0;
         static int hall_readings[HALL_SAMPLE_COUNT] = {0};
         static int hall_readings_sorted[HALL_SAMPLE_COUNT] = {0};
         static int hall_index = 0;
@@ -980,7 +983,8 @@ void app_main()
         float obrot_przed_skret = 0.0;
         Point poprzednia_pozycja;
         int hall_state = 0;
-        bool odb_kat_state = 0;
+        int odb_kat_adc_reading = 0;
+        //bool odb_kat_state = 0;
         bool jazda_do_granicy = false;
         bool zygzak_start = true;
         bool zygzak_waitfor_hall = false;
@@ -993,7 +997,7 @@ void app_main()
             
 
             
-//            if(hall_state_cnt >= 10)// || odb_kat_state)
+//            if(hall_state_cnt >= 10)// || odb_kat_adc_reading < ODB_THRESHOLD)
 //                {
 //                    sterowanie_silnikami("stop");
 //                    break;
@@ -1041,36 +1045,36 @@ void app_main()
                     akcja = PROSTO;
             }
 //            akcja = PROSTO;
-           int hall_adc_reading = 0;
-            adc_oneshot_read(adc1_handle, HALL_ADC, &hall_adc_reading);
-            hall_adc_reading -= offset;
+//            int hall_adc_reading = 0;
+//             adc_oneshot_read(adc1_handle, HALL_ADC, &hall_adc_reading);
+//             hall_adc_reading -= offset;
 
-            //hall_sum -= hall_readings[hall_index];
-            hall_readings[hall_index] = hall_adc_reading;
-            //hall_sum += hall_adc_reading;
-            hall_index = (hall_index + 1) % HALL_SAMPLE_COUNT;
+//             //hall_sum -= hall_readings[hall_index];
+//             hall_readings[hall_index] = hall_adc_reading;
+//             //hall_sum += hall_adc_reading;
+//             hall_index = (hall_index + 1) % HALL_SAMPLE_COUNT;
             
-            for(int i =0; i<HALL_SAMPLE_COUNT; i++){
-                hall_readings_sorted[i] = hall_readings[i];
-            }
+//             for(int i =0; i<HALL_SAMPLE_COUNT; i++){
+//                 hall_readings_sorted[i] = hall_readings[i];
+//             }
 
-            qsort(hall_readings_sorted, HALL_SAMPLE_COUNT, sizeof(int), compare);
-            hall_median = hall_readings_sorted[HALL_SAMPLE_COUNT/2];
+//             qsort(hall_readings_sorted, HALL_SAMPLE_COUNT, sizeof(int), compare);
+//             hall_median = hall_readings_sorted[HALL_SAMPLE_COUNT/2];
 
 
-           // int avg_reading = hall_sum / HALL_SAMPLE_COUNT;
+//            // int avg_reading = hall_sum / HALL_SAMPLE_COUNT;
             
-//						printf("%d\n", hall_adc_reading);
-            if(abs(hall_median) > HALL_THRESHOLD) {
-                hall_detections++;
-                if(hall_detections >= HALL_CONSECUTIVE) {
-                    // True detection - handle finish line
-                    sterowanie_silnikami("stop");
-                    while(1);
-                }
-            } else {
-                hall_detections = 0;
-            }
+// //						printf("%d\n", hall_adc_reading);
+//             if(abs(hall_median) > HALL_THRESHOLD) {
+//                 hall_detections++;
+//                 if(hall_detections >= HALL_CONSECUTIVE) {
+//                     // True detection - handle finish line
+//                     sterowanie_silnikami("stop");
+//                     while(1);
+//                 }
+//             } else {
+//                 hall_detections = 0;
+//             }
 
             switch(akcja){
                 case OMIJANIE_LEWO:                
@@ -1078,30 +1082,20 @@ void app_main()
                         poprzednia_pozycja = pozycja;
                         start_omijania = false;
                     }
-                    if (!odb_kat_state)
+                    if (!(odb_kat_adc_reading < ODB_THRESHOLD))
                     {
                     	sterowanie_silnikami("przod");
 					}   
-		                int odb_kat_adc_reading = 0;
+		                odb_kat_adc_reading = 0;
 				        adc_oneshot_read(adc1_handle, ODB_KAT_ADC, &odb_kat_adc_reading);			            
-				        odb_kat_state = 0;
 				        //printf("%d\n", odb_kat_adc_reading);
-				        if(odb_kat_adc_reading < 75)
-				        {
-				            odb_kat_state = 1;
-	//						printf("wykrycie granicy\n");
-				        }
-				        else
-				        {
-				            odb_kat_state = 0;
-				        }
-                        if(odb_kat_state && pozycja.x*trasa<0){
+                        if(odb_kat_adc_reading < ODB_THRESHOLD && pozycja.x*trasa<0){
                             akcja = AWARYJNY_ROWNOLEGLY_BOK;
                             sterowanie_silnikami("stop");
                             break;
                         }
 						
-			            if(odb_kat_state && na_planszy)
+			            if(odb_kat_adc_reading < ODB_THRESHOLD && na_planszy)
 			            {
 		                    sterowanie_silnikami("stop");
                             usuwanie_tickow_skret(&roznica, start_przod);
@@ -1126,8 +1120,6 @@ void app_main()
                             obecny_obrot = obecny_obrot - 180;
                             na_planszy = false;
                             akcja = OMIJANIE_PRAWO;
-                            
-                           	odb_kat_state = 0;
 	    					break;
 						}			           
 			            
@@ -1216,26 +1208,16 @@ void app_main()
                     sterowanie_silnikami("stop");
                     break;
                 case OMIJANIE_PRAWO:
-                    if (!odb_kat_state)
+                    if (!(odb_kat_adc_reading < ODB_THRESHOLD))
                     {
                     	sterowanie_silnikami("przod");
 					}                 
                     odb_kat_adc_reading = 0;
 				    adc_oneshot_read(adc1_handle, ODB_KAT_ADC, &odb_kat_adc_reading);			            
-				    odb_kat_state = 0;
 		            //printf("%d\n", odb_kat_adc_reading);
-				    if(odb_kat_adc_reading < 75)
-				    {
-				        odb_kat_state = 1;
-	//				printf("wykrycie granicy\n");
-	
-				    }
-				    else
-				    {
-				        odb_kat_state = 0;
-				    }
+
                     
-                    if(odb_kat_state && na_planszy)
+                    if(odb_kat_adc_reading < ODB_THRESHOLD && na_planszy)
                     {
                         sterowanie_silnikami("stop");
                         vTaskDelay(250/portTICK_PERIOD_MS);
@@ -1256,7 +1238,6 @@ void app_main()
                         akcja = OMIJANIE_LEWO;
                             
                         na_planszy = false;
-                        odb_kat_state = 0;
 	    				break;
                     }
                     
@@ -1335,60 +1316,16 @@ void app_main()
                     pcnt_unit_get_count(pcnt_unit, &start_przod);
                     
                     while (!przejscie){
-						//printf("1\n");
-                        hall_adc_reading = 0;
-                        adc_oneshot_read(adc1_handle, HALL_ADC, &hall_adc_reading);
-                        hall_adc_reading -= offset;
-
-                        //hall_sum -= hall_readings[hall_index];
-                        hall_readings[hall_index] = hall_adc_reading;
-                        //hall_sum += hall_adc_reading;
-                        hall_index = (hall_index + 1) % HALL_SAMPLE_COUNT;
-                        
-                        for(int i =0; i<HALL_SAMPLE_COUNT; i++){
-                            hall_readings_sorted[i] = hall_readings[i];
-                        }
-                        qsort(hall_readings_sorted, HALL_SAMPLE_COUNT, sizeof(int), compare);
-                        hall_median = hall_readings_sorted[HALL_SAMPLE_COUNT/2];
-
-
-                    // int avg_reading = hall_sum / HALL_SAMPLE_COUNT;
-                        
-            //						printf("%d\n", hall_adc_reading);
-                        if(abs(hall_median) > HALL_THRESHOLD) {
-                            hall_detections++;
-                            if(hall_detections >= HALL_CONSECUTIVE) {
-                                // True detection - handle finish line
-                                sterowanie_silnikami("stop");
-                                while(1);
-                            }
-                        } else {
-                            hall_detections = 0;
-                        }
-		                
-		                int odb_kat_adc_reading = 0;
-			            adc_oneshot_read(adc1_handle, ODB_KAT_ADC, &odb_kat_adc_reading);			            
-			            odb_kat_state = 0;
+		                odb_kat_adc_reading = 0;
+			            adc_oneshot_read(adc1_handle, ODB_KAT_ADC, &odb_kat_adc_reading);
+                        if(odb_kat_adc_reading < ODB_THRESHOLD){przejscie = true;}			            
 //			            printf("%d\n", odb_kat_adc_reading);
-			            if(odb_kat_adc_reading < 75) // było 93
-			            {
-			                odb_kat_state = 1;
-//////							printf("wykrycie granicy\n");
-							przejscie = true;
-			            }
-			            else
-			            {
-			                odb_kat_state = 0; //nie chce mi sie tego wszedzie zmieniac ale co nam ten else daje
-			            }
 //////			            vTaskDelay(250/portTICK_PERIOD_MS);
 
                         for(int i = 1; i<4; i++){
                             if(Ultrasonic_data.Distance[i]/58.0 <= 20.0){
                                 sterowanie_silnikami("stop");
                     			vTaskDelay(250/portTICK_PERIOD_MS);
-                                // pcnt_unit_get_count(pcnt_unit, &stop_przod);
-                                //pozycja.x = pozycja.x + (stop_przod - start_przod)*cos(obecny_obrot*M_PI/180.0);   
-                                //pozycja.y = pozycja.y + (stop_przod - start_przod)*sin(obecny_obrot*M_PI/180.0);
                                 przejscie = true;
                             }
                         }
@@ -1397,7 +1334,7 @@ void app_main()
                     }
 //					printf("bingo\n");
                     //sterowanie_silnikami("tyl");
-                    if(odb_kat_state)
+                    if(odb_kat_adc_reading < ODB_THRESHOLD)
                     {
 						//AWARYJNY xd
 //						sterowanie_silnikami("tyl");
@@ -1422,7 +1359,7 @@ void app_main()
                         // sterowanie_silnikami("stop");
                         break;
 					}
-//					if(odb_kat_state && na_planszy)
+//					if(odb_kat_adc_reading < ODB_THRESHOLD && na_planszy)
 //			        {
 //		                sterowanie_silnikami("stop");
 //                        usuwanie_tickow_skret(&roznica, start_przod);
@@ -1448,7 +1385,6 @@ void app_main()
 //                        na_planszy = false;
 //                        akcja = OMIJANIE_PRAWO;
 //                           
-//                        odb_kat_state = 0;
 //	    				break;
 //					}
                     usuwanie_tickow_skret(&roznica, start_przod);
@@ -1502,7 +1438,7 @@ void app_main()
                     
                 break;
             case AWARYJNY_START:
-                if(pseudotimer >=30000){
+                if(pseudotimer >=40000){
                     na_planszy = true;
                     usuwanie_tickow_skret(&roznica, start_przod);
                     obrot_przed_skret = obecny_obrot;
@@ -1539,6 +1475,36 @@ void app_main()
                     pseudotimer = 0;
                 } else{
                     pseudotimer++;
+                    hall_adc_reading = 0;
+                    adc_oneshot_read(adc1_handle, HALL_ADC, &hall_adc_reading);
+                    hall_adc_reading -= offset;
+
+                    //hall_sum -= hall_readings[hall_index];
+                    hall_readings[hall_index] = hall_adc_reading;
+                    //hall_sum += hall_adc_reading;
+                    hall_index = (hall_index + 1) % HALL_SAMPLE_COUNT;
+                    
+                    for(int i =0; i<HALL_SAMPLE_COUNT; i++){
+                        hall_readings_sorted[i] = hall_readings[i];
+                    }
+
+                    qsort(hall_readings_sorted, HALL_SAMPLE_COUNT, sizeof(int), compare);
+                    hall_median = hall_readings_sorted[HALL_SAMPLE_COUNT/2];
+
+
+                // int avg_reading = hall_sum / HALL_SAMPLE_COUNT;
+                    
+        //						printf("%d\n", hall_adc_reading);
+                    if(abs(hall_median) > HALL_THRESHOLD) {
+                        hall_detections++;
+                        if(hall_detections >= HALL_CONSECUTIVE) {
+                            // True detection - handle finish line
+                            sterowanie_silnikami("stop");
+                            while(1);
+                        }
+                    } else {
+                        hall_detections = 0;
+                    }
                 }
 
                 for(int i = 1; i<4; i++){
@@ -1557,12 +1523,7 @@ void app_main()
                 case AWARYJNY_JAZDA_LEWO:
                 odb_kat_adc_reading = 0;
                 adc_oneshot_read(adc1_handle, ODB_KAT_ADC, &odb_kat_adc_reading);			            
-                odb_kat_state = 0;
-//			            printf("%d\n", odb_kat_adc_reading);
-                if(odb_kat_adc_reading < 75) // było 93
-                {
-                    odb_kat_state = 1;
-                }
+
                 if(!jazda_do_granicy){
                     if(zygzak_start){
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
@@ -1574,7 +1535,7 @@ void app_main()
                         jazda_do_granicy = true;
                         zygzak_start = true;
                     }
-                    if(odb_kat_state){
+                    if(odb_kat_adc_reading < ODB_THRESHOLD){
                         //trzeba zmienic kierunek pzdr
                     }
 
@@ -1594,7 +1555,7 @@ void app_main()
                     }
                     if(!zygzak_waitfor_hall){
                         sterowanie_silnikami("przod");
-                        if(odb_kat_state){
+                        if(odb_kat_adc_reading < ODB_THRESHOLD){
                             zygzak_waitfor_hall = true;
                             zygzak_waitfor_hall_start = true;
                         }
@@ -1604,7 +1565,7 @@ void app_main()
                             zygzak_waitfor_hall_start = false;
                         }
                         sterowanie_silnikami("stop");
-                        if(pseudotimer>=30000){
+                        if(pseudotimer>=40000){
                             zygzak_waitfor_hall = false;
                             zygzak_start = true;
                             jazda_do_granicy = false;
@@ -1620,6 +1581,36 @@ void app_main()
                            sterowanie_silnikami("stop"); 
                         } else {
                             pseudotimer++;
+                            hall_adc_reading = 0;
+                            adc_oneshot_read(adc1_handle, HALL_ADC, &hall_adc_reading);
+                            hall_adc_reading -= offset;
+
+                            //hall_sum -= hall_readings[hall_index];
+                            hall_readings[hall_index] = hall_adc_reading;
+                            //hall_sum += hall_adc_reading;
+                            hall_index = (hall_index + 1) % HALL_SAMPLE_COUNT;
+                            
+                            for(int i =0; i<HALL_SAMPLE_COUNT; i++){
+                                hall_readings_sorted[i] = hall_readings[i];
+                            }
+
+                            qsort(hall_readings_sorted, HALL_SAMPLE_COUNT, sizeof(int), compare);
+                            hall_median = hall_readings_sorted[HALL_SAMPLE_COUNT/2];
+
+
+                        // int avg_reading = hall_sum / HALL_SAMPLE_COUNT;
+                            
+                //						printf("%d\n", hall_adc_reading);
+                            if(abs(hall_median) > HALL_THRESHOLD) {
+                                hall_detections++;
+                                if(hall_detections >= HALL_CONSECUTIVE) {
+                                    // True detection - handle finish line
+                                    sterowanie_silnikami("stop");
+                                    while(1);
+                                }
+                            } else {
+                                hall_detections = 0;
+                            }
                         }
                     }
                 }
@@ -1637,11 +1628,6 @@ void app_main()
                 case AWARYJNY_JAZDA_PRAWO:
                 odb_kat_adc_reading = 0;
                 adc_oneshot_read(adc1_handle, ODB_KAT_ADC, &odb_kat_adc_reading);			            
-                odb_kat_state = 0;
-                if(odb_kat_adc_reading < 75) // było 93
-                {
-                    odb_kat_state = 1;
-                }
                 if(!jazda_do_granicy){
                     if(zygzak_start){
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
@@ -1653,7 +1639,7 @@ void app_main()
                         jazda_do_granicy = true;
                         zygzak_start = true;
                     }
-                    if(odb_kat_state){
+                    if(odb_kat_adc_reading < ODB_THRESHOLD){
                         //trzeba zmienic kierunek pzdr
                     }
 
@@ -1672,7 +1658,7 @@ void app_main()
                     }
                     if(!zygzak_waitfor_hall){
                         sterowanie_silnikami("przod");
-                        if(odb_kat_state){
+                        if(odb_kat_adc_reading < ODB_THRESHOLD){
                             zygzak_waitfor_hall = true;
                             zygzak_waitfor_hall_start = true;
                         }
@@ -1699,7 +1685,36 @@ void app_main()
                            sterowanie_silnikami("stop"); 
                         } else {
                             pseudotimer++;
-                            if(pseudotimer%10==0){ble_uart_send((unsigned char*) &pseudotimer, sizeof((unsigned char*) &pseudotimer));}
+                            hall_adc_reading = 0;
+                            adc_oneshot_read(adc1_handle, HALL_ADC, &hall_adc_reading);
+                            hall_adc_reading -= offset;
+
+                            //hall_sum -= hall_readings[hall_index];
+                            hall_readings[hall_index] = hall_adc_reading;
+                            //hall_sum += hall_adc_reading;
+                            hall_index = (hall_index + 1) % HALL_SAMPLE_COUNT;
+                            
+                            for(int i =0; i<HALL_SAMPLE_COUNT; i++){
+                                hall_readings_sorted[i] = hall_readings[i];
+                            }
+
+                            qsort(hall_readings_sorted, HALL_SAMPLE_COUNT, sizeof(int), compare);
+                            hall_median = hall_readings_sorted[HALL_SAMPLE_COUNT/2];
+
+
+                        // int avg_reading = hall_sum / HALL_SAMPLE_COUNT;
+                            
+                //						printf("%d\n", hall_adc_reading);
+                            if(abs(hall_median) > HALL_THRESHOLD) {
+                                hall_detections++;
+                                if(hall_detections >= HALL_CONSECUTIVE) {
+                                    // True detection - handle finish line
+                                    sterowanie_silnikami("stop");
+                                    while(1);
+                                }
+                            } else {
+                                hall_detections = 0;
+                            }
                         }
                     }
                 }
