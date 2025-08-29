@@ -1434,14 +1434,14 @@ void app_main()
                     
                 break;
             case AWARYJNY_START:
-                if(pseudotimer >=10000){
+                if(pseudotimer >=11000){
                     na_planszy = true;
                     usuwanie_tickow_skret(&roznica, start_przod);
                     obrot_przed_skret = obecny_obrot;
                     skret = true;
                     sterowanie_silnikami("stop");
                     vTaskDelay(1000/portTICK_PERIOD_MS);
-                    if(pozycja.y<(trasa*pozycja.x)-10){
+                    if(obecny_obrot < 90 || obecny_obrot > 180){
                         tick_start = 23;
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
@@ -1622,6 +1622,22 @@ void app_main()
                                     while(1);
                                 }
                             } else {
+                                if(pseudotimer == 10000 && obroty_hall < 4){
+                                    usuwanie_tickow_skret(&roznica, start_przod);
+                                    obrot_przed_skret = obecny_obrot;
+                                    skret = true;
+                                    tick_start = 23;
+                                    pcnt_unit_get_count(pcnt_unit, &tickCount);
+                                    pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                                    while((tickCount2 - tickCount) < tick_start) {
+                                        sterowanie_silnikami("prawo");
+                                        pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                                    }
+                                    sterowanie_silnikami("stop");
+                                    obecny_obrot -= 90;
+                                    obroty_hall++;
+                                    pseudotimer = 0;
+                                }
                                 hall_detections = 0;
                             }
                         }
@@ -1726,6 +1742,22 @@ void app_main()
                                     while(1);
                                 }
                             } else {
+                                if(pseudotimer == 10000 && obroty_hall < 4){
+                                    usuwanie_tickow_skret(&roznica, start_przod);
+                                    obrot_przed_skret = obecny_obrot;
+                                    skret = true;
+                                    tick_start = 23;
+                                    pcnt_unit_get_count(pcnt_unit, &tickCount);
+                                    pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                                    while((tickCount2 - tickCount) < tick_start) {
+                                        sterowanie_silnikami("prawo");
+                                        pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                                    }
+                                    sterowanie_silnikami("stop");
+                                    obecny_obrot -= 90;
+                                    obroty_hall++;
+                                    pseudotimer = 0;
+                                }
                                 hall_detections = 0;
                             }
                         }
