@@ -182,6 +182,7 @@ bool countReset = true;
 bool override = false;
 enum stan akcja = PROSTO;
 uint8_t tick_start;
+int prev_motors_state;
 
 int Wolna_lewa = 0;
 
@@ -379,33 +380,38 @@ void mcpwm_init_mostek_h()
     mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_B);
 
 }
-
+int pus_motors_cnt = 0;
 void sterowanie_silnikami(const char* kierunek)
 {
-    if (strcmp(kierunek, "prawo") == 0) { // dziala więc nie będę się czepiać
-		mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, MCPWM_DUTY_MODE_1);
-        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, 75);
-        mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_A);
-        mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_B, MCPWM_DUTY_MODE_1);
-        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_B, 75);
-        mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_A);
+	if (strcmp(kierunek, "przod") == 0) {
+//		if(prev_motors_state != 0)
+//		{
+//			pus_motors_cnt = 0;
+//		}
+//		if(pus_motors_cnt < 200)
+//		{
+			//jedzie prosto przed rozpędzeniem się silników
+			mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, MCPWM_DUTY_MODE_1);
+	        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, 43);		//lewy
+	        mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_A);
+			mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, MCPWM_DUTY_MODE_0);
+	        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, 54);		//prawy
+	        mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_B);
+//	        pus_motors_cnt++;
+			//kiedy się rozkręci to skręca w prawo, że przejeżdża dłuższy odcinek trasy o 1 kratkę w prawo
+//		}
+//		else
+//		{
+//			// jedzie prosto po rozpędzeniu się silników
+//			mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, MCPWM_DUTY_MODE_1);
+//	        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, 45);		//lewy
+//	        mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_A);
+//			mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, MCPWM_DUTY_MODE_0);
+//	        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, 54);		//prawy
+//	        mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_B);
+//		}
+        prev_motors_state = 0;
 
-    } else if (strcmp(kierunek, "lewo") == 0) {
-		mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_A, MCPWM_DUTY_MODE_0);
-        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_A, 75);
-        mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_B);
-        mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, MCPWM_DUTY_MODE_0);
-        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, 75);
-        mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_B);
-
-    } else if (strcmp(kierunek, "przod") == 0) {
-		mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, MCPWM_DUTY_MODE_1);
-        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, 45);		//lewy
-        mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_A);
-		mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, MCPWM_DUTY_MODE_0);
-        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, 57);		//prawy
-        mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_B);
-        
     } else if (strcmp(kierunek, "tyl") == 0) {
 		mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_A, MCPWM_DUTY_MODE_0);
         mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_A, 85);
@@ -413,13 +419,129 @@ void sterowanie_silnikami(const char* kierunek)
 		mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_B, MCPWM_DUTY_MODE_1);
         mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_B, 67);
         mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_A);
+        prev_motors_state = 1;
 
+    } else if (strcmp(kierunek, "lewo") == 0) {
+		//lewo dla nierozgrzanych silników
+//		mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_A, MCPWM_DUTY_MODE_0);
+//        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_A, 46);
+//        mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_B);
+//        mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, MCPWM_DUTY_MODE_0);
+//        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, 48);
+//        mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_B);
+		
+		mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_A, MCPWM_DUTY_MODE_0);
+        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_A, 46);
+        mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_B);
+        mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, MCPWM_DUTY_MODE_0);
+        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, 48);
+        mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_B);
+        prev_motors_state = 2;
         
-    } else if (strcmp(kierunek, "stop") == 0) { // tu nie ma znaczenia jaką wartość podasz, bo wartość jest przypisana
+    } else if (strcmp(kierunek, "prawo") == 0) { // dziala więc nie będę się czepiać //było 75x2
+		//prawo dla nierozgrzanych silników
+//	      mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, MCPWM_DUTY_MODE_1);
+//        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, 50);
+//        mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_A);
+//        mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_B, MCPWM_DUTY_MODE_1);
+//        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_B, 50);
+//        mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_A);
+        
+		mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, MCPWM_DUTY_MODE_1);
+        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, 50);
+        mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_A);
+        mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_B, MCPWM_DUTY_MODE_1);
+        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_B, 50);
+        mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_A);
+        prev_motors_state = 3;
+        
+    } else if (strcmp(kierunek, "stop") == 0) {
     	mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_A);
     	mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_B);
     	mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_A);
     	mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_B);
+        prev_motors_state = 4;
+    	
+    } else if (strcmp(kierunek, "smooth_stop") == 0) {
+    	switch (prev_motors_state)
+    	{
+			case 0: //PRZOD
+				for(float i = 51; i>10 ; i-=11)
+				{
+					mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, MCPWM_DUTY_MODE_1);
+			        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, i-6);		//lewy
+			        mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_A);
+					mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, MCPWM_DUTY_MODE_0);
+			        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, i+6);		//prawy
+			        mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_B);
+			        vTaskDelay(50/portTICK_PERIOD_MS);
+				}
+				mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_A);
+		    	mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_B);
+		    	mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_A);
+		    	mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_B);
+			    vTaskDelay(50/portTICK_PERIOD_MS);
+    		break;
+    		case 1: //TYL
+    			for(float i = 76; i>10 ; i-=12)
+				{
+					mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_A, MCPWM_DUTY_MODE_0);
+			        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_A, i+9);
+			        mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_B);
+					mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_B, MCPWM_DUTY_MODE_1);
+			        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_B, i-9);
+			        mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_A);
+			        vTaskDelay(50/portTICK_PERIOD_MS);
+				}
+				mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_A);
+		    	mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_B);
+		    	mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_A);
+		    	mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_B);
+			    vTaskDelay(50/portTICK_PERIOD_MS);
+    		
+    		break;
+    		case 2: //LEWO
+//    			int delay_modifier = 1;
+//    			for(float i = 75-10; i>16 ; i-=20)
+//				{
+					mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_A, MCPWM_DUTY_MODE_0);
+			        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_A, 25);
+			        mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_B);
+			        mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, MCPWM_DUTY_MODE_0);
+			        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_A, 25);
+			        mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_B);
+			        vTaskDelay(400/portTICK_PERIOD_MS);
+			        //delay_modifier++;
+//				}
+				mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_A);
+		    	mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_B);
+		    	mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_A);
+		    	mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_B);
+			    vTaskDelay(100/portTICK_PERIOD_MS);
+    		
+    		break;
+    		case 3: //PRAWO
+//    			int delay_modifier = 1;
+//    			for(float i = 75-10; i>16 ; i-=10)
+//				{
+					mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, MCPWM_DUTY_MODE_1);
+			        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B, 25);
+			        mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_A);
+			        mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_B, MCPWM_DUTY_MODE_1);
+			        mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_1, MCPWM_OPR_B, 25);
+			        mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_A);
+			        vTaskDelay(600/portTICK_PERIOD_MS);
+//			        vTaskDelay((delay_modifier*20)/portTICK_PERIOD_MS);
+//			        delay_modifier++;
+//				}
+				mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_A);
+		    	mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_0, MCPWM_OPR_B);
+		    	mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_A);
+		    	mcpwm_set_signal_high(MCPWM_UNIT_0, MCPWM_UNIT_1, MCPWM_OPR_B);
+			    vTaskDelay(100/portTICK_PERIOD_MS);
+    		break;
+		}
+    	
     }
 }
 
@@ -1103,7 +1225,7 @@ void app_main()
 //                            sterowanie_silnikami("tyl");
 //                            vTaskDelay(250/portTICK_PERIOD_MS);      
                             vTaskDelay(500/portTICK_PERIOD_MS);     
-                            tick_start = 46;
+                            tick_start = 38;
                             pcnt_unit_get_count(pcnt_unit, &tickCount);
                             pcnt_unit_get_count(pcnt_unit, &tickCount2);
                             while((tickCount2 - tickCount) < tick_start) {
@@ -1132,7 +1254,7 @@ void app_main()
                         usuwanie_tickow_skret(&roznica, start_przod);
 						obrot_przed_skret = obecny_obrot;
 						skret = true;
-                        tick_start = 27;
+                        tick_start = 21;
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         while((tickCount2 - tickCount) < tick_start) {
@@ -1157,7 +1279,7 @@ void app_main()
                             // sterowanie_silnikami("tyl");
                             // vTaskDelay(250/portTICK_PERIOD_MS); 
                             // sterowanie_silnikami("stop");               
-                            tick_start = 23;
+                            tick_start = 21;
                             pcnt_unit_get_count(pcnt_unit, &tickCount);
                             pcnt_unit_get_count(pcnt_unit, &tickCount2);
                             while((tickCount2 - tickCount) < tick_start) {
@@ -1178,7 +1300,7 @@ void app_main()
                        sterowanie_silnikami("stop");
                        vTaskDelay(1000/portTICK_PERIOD_MS);
                        if(obecny_obrot > kat_do_mety){
-                           tick_start = 23;
+                           tick_start = 21;
                            pcnt_unit_get_count(pcnt_unit, &tickCount);
                            pcnt_unit_get_count(pcnt_unit, &tickCount2);
                            while((tickCount2 - tickCount) < tick_start) {
@@ -1187,7 +1309,7 @@ void app_main()
                            }
                            sterowanie_silnikami("stop");
                        } else if (obecny_obrot < kat_do_mety) {
-                           tick_start = 27;
+                           tick_start = 21;
                            pcnt_unit_get_count(pcnt_unit, &tickCount);
                            pcnt_unit_get_count(pcnt_unit, &tickCount2);
                            while((tickCount2 - tickCount) < tick_start) {
@@ -1220,7 +1342,7 @@ void app_main()
                         usuwanie_tickow_skret(&roznica, start_przod);
                         obrot_przed_skret = obecny_obrot;
                         skret = true;          
-                        tick_start = 46;
+                        tick_start = 38;
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         while((tickCount2 - tickCount) < tick_start) {
@@ -1245,7 +1367,7 @@ void app_main()
                         usuwanie_tickow_skret(&roznica, start_przod);
 						obrot_przed_skret = obecny_obrot;
 						skret = true;
-                        tick_start = 23;
+                        tick_start = 21;
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         while((tickCount2 - tickCount) < tick_start) {
@@ -1264,7 +1386,7 @@ void app_main()
                             usuwanie_tickow_skret(&roznica, start_przod);
 							obrot_przed_skret = obecny_obrot;
 							skret = true;              
-                            tick_start = 27;
+                            tick_start = 21;
                             pcnt_unit_get_count(pcnt_unit, &tickCount);
                             pcnt_unit_get_count(pcnt_unit, &tickCount2);
                             while((tickCount2 - tickCount) < tick_start) {
@@ -1285,7 +1407,7 @@ void app_main()
                        sterowanie_silnikami("stop");
                        vTaskDelay(1000/portTICK_PERIOD_MS);
                        if(obecny_obrot > kat_do_mety){
-                           tick_start = 23;
+                           tick_start = 21;
                            pcnt_unit_get_count(pcnt_unit, &tickCount);
                            pcnt_unit_get_count(pcnt_unit, &tickCount2);
                            while((tickCount2 - tickCount) < tick_start) {
@@ -1294,7 +1416,7 @@ void app_main()
                            }
                            sterowanie_silnikami("stop");
                        } else if (obecny_obrot < kat_do_mety) {
-                           tick_start = 27;
+                           tick_start = 21;
                            pcnt_unit_get_count(pcnt_unit, &tickCount);
                            pcnt_unit_get_count(pcnt_unit, &tickCount2);
                            while((tickCount2 - tickCount) < tick_start) {
@@ -1340,7 +1462,7 @@ void app_main()
                         // usuwanie_tickow_skret(&roznica, start_przod);
                         // obrot_przed_skret = obecny_obrot;
                         // skret = true;          
-                        // tick_start = 46;
+                        // tick_start = 38;
                         // pcnt_unit_get_count(pcnt_unit, &tickCount);
                         // pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         // while((tickCount2 - tickCount) < tick_start) {
@@ -1367,7 +1489,7 @@ void app_main()
 ////                      sterowanie_silnikami("tyl");
 ////                      vTaskDelay(250/portTICK_PERIOD_MS);      
 //                        vTaskDelay(500/portTICK_PERIOD_MS);     
-//                        tick_start = 46;
+//                        tick_start = 38;
 //                        pcnt_unit_get_count(pcnt_unit, &tickCount);
 //                        pcnt_unit_get_count(pcnt_unit, &tickCount2);
 //                        while((tickCount2 - tickCount) < tick_start) {
@@ -1386,7 +1508,7 @@ void app_main()
                     usuwanie_tickow_skret(&roznica, start_przod);
 					obrot_przed_skret = obecny_obrot;
 					skret = true;
-                    tick_start = 23;
+                    tick_start = 21;
                     pcnt_unit_get_count(pcnt_unit, &tickCount);
                     pcnt_unit_get_count(pcnt_unit, &tickCount2);
                     while((tickCount2 - tickCount) < tick_start) {
@@ -1442,7 +1564,7 @@ void app_main()
                     sterowanie_silnikami("stop");
                     vTaskDelay(1000/portTICK_PERIOD_MS);
                     if(obecny_obrot < 90 || obecny_obrot > 180){
-                        tick_start = 23;
+                        tick_start = 21;
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         while((tickCount2 - tickCount) < tick_start) {
@@ -1453,7 +1575,7 @@ void app_main()
                         obecny_obrot -= 90;
                         akcja = AWARYJNY_JAZDA_PRAWO;
                     } else {
-                        tick_start = 40;
+                        tick_start = 38;
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         while((tickCount2 - tickCount) < tick_start) {
@@ -1504,7 +1626,7 @@ void app_main()
                             usuwanie_tickow_skret(&roznica, start_przod);
                             obrot_przed_skret = obecny_obrot;
                             skret = true;
-                            tick_start = 23;
+                            tick_start = 21;
                             pcnt_unit_get_count(pcnt_unit, &tickCount);
                             pcnt_unit_get_count(pcnt_unit, &tickCount2);
                             while((tickCount2 - tickCount) < tick_start) {
@@ -1544,17 +1666,19 @@ void app_main()
                     }
                     sterowanie_silnikami("przod");
                     pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                    if(odb_kat_adc_reading < ODB_THRESHOLD && tickCount2>=tickCount+20){
+                        jazda_do_granicy = true;
+                        zygzak_waitfor_hall = true;
+                        zygzak_waitfor_hall_start = true;
+                    }
                     if(tickCount2 >= tickCount + 40){
                         jazda_do_granicy = true;
                         zygzak_start = true;
                     }
-                    if(odb_kat_adc_reading < ODB_THRESHOLD){
-                        //trzeba zmienic kierunek pzdr
-                    }
 
                 } else {
                     if(zygzak_start){
-                        tick_start = 20;
+                        tick_start = 21;
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         while((tickCount2 - tickCount) < tick_start) {
@@ -1578,11 +1702,11 @@ void app_main()
                             zygzak_waitfor_hall_start = false;
                         }
                         sterowanie_silnikami("stop");
-                        if(pseudotimer>=40000){
+                        if(pseudotimer>=11000){
                             zygzak_waitfor_hall = false;
                             zygzak_start = true;
                             jazda_do_granicy = false;
-                            tick_start = 27;
+                            tick_start = 21;
                            pcnt_unit_get_count(pcnt_unit, &tickCount);
                            pcnt_unit_get_count(pcnt_unit, &tickCount2);
                            while((tickCount2 - tickCount) < tick_start) {
@@ -1626,7 +1750,7 @@ void app_main()
                                     usuwanie_tickow_skret(&roznica, start_przod);
                                     obrot_przed_skret = obecny_obrot;
                                     skret = true;
-                                    tick_start = 23;
+                                    tick_start = 21;
                                     pcnt_unit_get_count(pcnt_unit, &tickCount);
                                     pcnt_unit_get_count(pcnt_unit, &tickCount2);
                                     while((tickCount2 - tickCount) < tick_start) {
@@ -1664,17 +1788,19 @@ void app_main()
                     }
                     sterowanie_silnikami("przod");
                     pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                    if(odb_kat_adc_reading < ODB_THRESHOLD && tickCount2>=tickCount+20){
+                        jazda_do_granicy = true;
+                        zygzak_waitfor_hall = true;
+                        zygzak_waitfor_hall_start = true;
+                    }
                     if(tickCount2 >= tickCount + 20){
                         jazda_do_granicy = true;
                         zygzak_start = true;
                     }
-                    if(odb_kat_adc_reading < ODB_THRESHOLD){
-                        //trzeba zmienic kierunek pzdr
-                    }
 
                 } else {
                     if(zygzak_start){
-                        tick_start = 27;
+                        tick_start = 21;
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         while((tickCount2 - tickCount) < tick_start) {
@@ -1684,6 +1810,7 @@ void app_main()
                         sterowanie_silnikami("stop");
                         obecny_obrot += 90;
                         vTaskDelay(200/portTICK_PERIOD_MS);
+                        zygzak_start = false;
                     }
                     if(!zygzak_waitfor_hall){
                         sterowanie_silnikami("przod");
@@ -1698,11 +1825,11 @@ void app_main()
                         }
                         sterowanie_silnikami("stop");
                         //pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                        if(pseudotimer >= 30000){
+                        if(pseudotimer >= 11000){
                             zygzak_waitfor_hall = false;
                             zygzak_start = true;
                             jazda_do_granicy = false;
-                            tick_start = 23;
+                            tick_start = 21;
                             pseudotimer=0;
                            pcnt_unit_get_count(pcnt_unit, &tickCount);
                            pcnt_unit_get_count(pcnt_unit, &tickCount2);
@@ -1746,7 +1873,7 @@ void app_main()
                                     usuwanie_tickow_skret(&roznica, start_przod);
                                     obrot_przed_skret = obecny_obrot;
                                     skret = true;
-                                    tick_start = 23;
+                                    tick_start = 21;
                                     pcnt_unit_get_count(pcnt_unit, &tickCount);
                                     pcnt_unit_get_count(pcnt_unit, &tickCount2);
                                     while((tickCount2 - tickCount) < tick_start) {
