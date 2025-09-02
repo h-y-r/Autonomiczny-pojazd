@@ -1097,6 +1097,7 @@ void app_main()
         bool AOP_start = 1;
         bool AJL_start = 1;
         bool AJP_start = 1;
+        bool roomba_mode = 0;
         
         //long long hall_offset;
 			
@@ -1670,16 +1671,31 @@ void app_main()
                 }
                 break;
                 case AWARYJNY_OMIJANIE_LEWO:
-                	if(AOL_start)
+                	odb_kat_adc_reading = 0;
+				    adc_oneshot_read(adc1_handle, ODB_KAT_ADC, &odb_kat_adc_reading);			            
+				    odb_kat_state = 0;
+		            //printf("%d\n", odb_kat_adc_reading);
+				    if(odb_kat_adc_reading < 75)
+				    {
+				        odb_kat_state = 1;
+	//				printf("wykrycie granicy\n");
+	
+				    }
+				    else
+				    {
+				        odb_kat_state = 0;
+				    }
+				    
+				    if(AOL_start) // ten if ma być jak najbliżej omijania (bo od tego zależy czas jazdy do przodu)
                 	{
-						tick_start = 23; //15
+						tick_start = 21; //15
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         while((tickCount2 - tickCount) < tick_start) {
                             sterowanie_silnikami("lewo");
                             pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         }
-                        sterowanie_silnikami("stop"); // jak dajesz smooth_stopa to nie musisz dawać po nim dalaya, bo on już go w sb ma (250 ms)
+                        sterowanie_silnikami("stop");
                         vTaskDelay(500/portTICK_PERIOD_MS);
                         obecny_obrot += 90; //45
                         obrot_przed_omijaniem = obecny_obrot;
@@ -1689,6 +1705,11 @@ void app_main()
 					else
 					{
 						sterowanie_silnikami("przod");
+					}
+					
+					if(przeszkoda_z_lewej && roomba_mode)
+					{
+						vTaskDelay(100/portTICK_PERIOD_MS); //kiedy zobaczy przeszkodę przed sobą to po skręcie w lewo ma trochę pojechać do przodu, a potem skręcić w prawo 
 					}
                 	
                     if(Ultrasonic_data.Distance[4]/58 < 50){przeszkoda_z_lewej = true;}
@@ -1711,9 +1732,10 @@ void app_main()
                         vTaskDelay(500/portTICK_PERIOD_MS);
                         //akcja = STOP;
                         obecny_obrot = obecny_obrot - 90;
+                        roomba_mode = 0;
                     }
                     for(int i = 1; i<4; i++){
-                        if(Ultrasonic_data.Distance[i]/58 <= 10){
+                        if(Ultrasonic_data.Distance[i]/58 <= 20){
                             sterowanie_silnikami("stop");
                         	vTaskDelay(500/portTICK_PERIOD_MS);
                             na_planszy = true;
@@ -1731,10 +1753,15 @@ void app_main()
                         	vTaskDelay(500/portTICK_PERIOD_MS);
                             //akcja = STOP;
                             obecny_obrot = obecny_obrot + 90;
+                            
+                            przeszkoda_z_lewej = true;
+                            roomba_mode = 1;
                         }
                     }
-                    if(odb_kat_state && (int)obecny_obrot != obrot_przed_omijaniem)
+                    if(odb_kat_state && ((int)obecny_obrot == (obrot_przed_omijaniem + 180) /*|| (int)obecny_obrot != (obrot_przed_omijaniem + 180)*/)/*(int)obecny_obrot != obrot_przed_omijaniem && (int)obecny_obrot != (obrot_przed_omijaniem + 90)*/)
                     {
+                        sterowanie_silnikami("stop");
+                        vTaskDelay(500/portTICK_PERIOD_MS);
 						tick_start = 23; //43
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
@@ -1748,13 +1775,27 @@ void app_main()
                         
 	                    akcja = AWARYJNY_JAZDA_LEWO;
 					}
-                break;
+                break; //następny krok (sprawdzić jak działa AWARYJNY_OMIJANIE_PRAWO i integracja oraz testy OMIJANIA z ZYGZAKIEM w obu kierunkach)
                 
                 case AWARYJNY_OMIJANIE_PRAWO:
-	                if(AOP_start)
+                    odb_kat_adc_reading = 0;
+				    adc_oneshot_read(adc1_handle, ODB_KAT_ADC, &odb_kat_adc_reading);			            
+				    odb_kat_state = 0;
+		            //printf("%d\n", odb_kat_adc_reading);
+				    if(odb_kat_adc_reading < 75)
+				    {
+				        odb_kat_state = 1;
+	//				printf("wykrycie granicy\n");
+	
+				    }
+				    else
+				    {
+				        odb_kat_state = 0;
+				    }
+				    
+				    if(AOP_start) // ten if ma być jak najbliżej omijania (bo od tego zależy czas jazdy do przodu)
                 	{
-						obrot_przed_omijaniem = obecny_obrot;
-						tick_start = 21;
+						tick_start = 21; //15
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         while((tickCount2 - tickCount) < tick_start) {
@@ -1763,8 +1804,10 @@ void app_main()
                         }
                         sterowanie_silnikami("stop");
                         vTaskDelay(500/portTICK_PERIOD_MS);
-                        obecny_obrot -= 90;
+                        obecny_obrot -= 90; //45
+                        obrot_przed_omijaniem = obecny_obrot;
                         AOP_start = 0;
+                        //after_AOL_start_odb_skip++;
 					}
 					else
 					{
@@ -1775,8 +1818,8 @@ void app_main()
                     if(Ultrasonic_data.Distance[4]/58 >= 50 && przeszkoda_z_lewej){
                         przeszkoda_z_lewej = false;
                         na_planszy = true;
-                        sterowanie_silnikami("stop"); 
-                        vTaskDelay(500/portTICK_PERIOD_MS);   
+                        sterowanie_silnikami("stop");
+                        vTaskDelay(500/portTICK_PERIOD_MS);    
                         usuwanie_tickow_skret(&roznica, start_przod);
 						obrot_przed_skret = obecny_obrot;
 						skret = true;
@@ -1790,11 +1833,12 @@ void app_main()
                         sterowanie_silnikami("stop");
                         vTaskDelay(500/portTICK_PERIOD_MS);
                         //akcja = STOP;
-                        obecny_obrot = obecny_obrot + 90;
+                        obecny_obrot = obecny_obrot - 90;
                     }
                     for(int i = 1; i<4; i++){
                         if(Ultrasonic_data.Distance[i]/58 <= 10){
                             sterowanie_silnikami("stop");
+                        	vTaskDelay(500/portTICK_PERIOD_MS);
                             na_planszy = true;
                             usuwanie_tickow_skret(&roznica, start_przod);
 							obrot_przed_skret = obecny_obrot;
@@ -1812,20 +1856,22 @@ void app_main()
                             obecny_obrot = obecny_obrot - 90;
                         }
                     }
-                    if(odb_kat_state && obecny_obrot == obrot_przed_omijaniem)
+                    if(odb_kat_state && (int)obecny_obrot != obrot_przed_omijaniem && (int)obecny_obrot != (obrot_przed_omijaniem + 90))
                     {
-						tick_start = 21;
+                        sterowanie_silnikami("stop");
+                        vTaskDelay(500/portTICK_PERIOD_MS);
+						tick_start = 21; //43
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         while((tickCount2 - tickCount) < tick_start) {
-                            sterowanie_silnikami("prawo");
+                            sterowanie_silnikami("lewo");
                             pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         }
                         sterowanie_silnikami("stop");
-                        obecny_obrot -= 90;
                         vTaskDelay(500/portTICK_PERIOD_MS);
+                        obecny_obrot -= 90; //135
                         
-	                    akcja = AWARYJNY_JAZDA_PRAWO;
+	                    akcja = AWARYJNY_JAZDA_LEWO;
 					}
                 break;
                 case AWARYJNY_ROWNOLEGLY_BOK:
