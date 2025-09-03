@@ -91,10 +91,14 @@ static uint16_t tx_handle;
 #define PCNT_HIGH_LIMIT 10240 // liczy do 5120 cm, czyli 51 m
 
 #define HALL_SAMPLE_COUNT 5
-#define HALL_THRESHOLD 110
+#define HALL_THRESHOLD 170
 #define HALL_CONSECUTIVE 3
 
-#define ODB_THRESHOLD 70
+#define ODB_THRESHOLD 69
+
+#define RIGHT_90DEG 21
+#define LEFT_90DEG 21
+#define RIGHT_180DEG 38
 
 float travelled_distance;
 float prev_distance = 0;
@@ -255,8 +259,11 @@ static void IO_Handler(void *Data_struct) {
             //     else
             //     {
             //         Wolna_lewa = 0;
-            //     }
+            //     } 
             // }
+            if((((Ultrasonic_data_t *)Data_struct)->Current_sensor == 0 ||((Ultrasonic_data_t *)Data_struct)->Current_sensor == 4)&&((Ultrasonic_data_t*)Data_struct)->Distance[((Ultrasonic_data_t*)Data_struct)->Current_sensor]/58<=50){
+                przeszkoda_z_lewej = true;
+            }
             switch(akcja) {
                 case PROSTO:
                     if((((Ultrasonic_data_t*)Data_struct)->Current_sensor > 2) || (((Ultrasonic_data_t*)Data_struct)->Current_sensor == 0))
@@ -1157,7 +1164,7 @@ void app_main()
 
 
             if(start){
-                    tick_start = kat_do_mety/4.5;
+                    tick_start = kat_do_mety/4;
                     obecny_obrot = kat_do_mety;
                     pcnt_unit_get_count(pcnt_unit, &tickCount);
                     pcnt_unit_get_count(pcnt_unit, &tickCount2);
@@ -1200,127 +1207,103 @@ void app_main()
                         poprzednia_pozycja = pozycja;
                         start_omijania = false;
                     }
-                    if (!(odb_kat_adc_reading < ODB_THRESHOLD))
-                    {
-                    	sterowanie_silnikami("przod");
-					}   
-		                odb_kat_adc_reading = 0;
-				        adc_oneshot_read(adc1_handle, ODB_KAT_ADC, &odb_kat_adc_reading);			            
-				        //printf("%d\n", odb_kat_adc_reading);
-                        if(odb_kat_adc_reading < ODB_THRESHOLD && pozycja.x*trasa<0){
-                            akcja = AWARYJNY_ROWNOLEGLY_BOK;
-                            sterowanie_silnikami("stop");
-                            break;
-                        }
-						
-			            if(odb_kat_adc_reading < ODB_THRESHOLD && na_planszy)
-			            {
-		                    sterowanie_silnikami("stop");
-                            usuwanie_tickow_skret(&roznica, start_przod);
-							obrot_przed_skret = obecny_obrot;
-							skret = true;
-                            //pcnt_unit_get_count(pcnt_unit, &stop_przod);
-                            //pozycja.x = pozycja.x + (stop_przod - start_przod)*cos(obecny_obrot*M_PI/180.0);   
-                            //pozycja.y = pozycja.y + (stop_przod - start_przod)*sin(obecny_obrot*M_PI/180.0);   
-//                            sterowanie_silnikami("tyl");
-//                            vTaskDelay(250/portTICK_PERIOD_MS);      
-                            vTaskDelay(500/portTICK_PERIOD_MS);     
-                            tick_start = 38;
-                            pcnt_unit_get_count(pcnt_unit, &tickCount);
-                            pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                            while((tickCount2 - tickCount) < tick_start) {
-                                sterowanie_silnikami("prawo");
-                                pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                            }
-                            sterowanie_silnikami("stop");
-                            vTaskDelay(1000/portTICK_PERIOD_MS);
-                            //akcja = STOP;
-                            obecny_obrot = obecny_obrot - 180;
-                            na_planszy = false;
-                            akcja = OMIJANIE_PRAWO;
-	    					break;
-						}			           
-			            
-			            
-                    //pcnt_unit_get_count(pcnt_unit, &start_przod);
-                    if(Ultrasonic_data.Distance[0]/58 < 50){przeszkoda_z_lewej = true;}
-                    if(Ultrasonic_data.Distance[0]/58 >= 50 && przeszkoda_z_lewej){
-                        przeszkoda_z_lewej = false;
-                        na_planszy = true;
+
+                    odb_kat_adc_reading = 0;
+                    adc_oneshot_read(adc1_handle, ODB_KAT_ADC, &odb_kat_adc_reading);
+                    if(odb_kat_adc_reading < ODB_THRESHOLD && na_planszy){
                         sterowanie_silnikami("stop");
-                        //pcnt_unit_get_count(pcnt_unit, &stop_przod);
-                        //pozycja.x = pozycja.x + (stop_przod - start_przod)*cos(obecny_obrot*M_PI/180.0);   
-                        //pozycja.y = pozycja.y + (stop_przod - start_przod)*sin(obecny_obrot*M_PI/180.0);                
-                        usuwanie_tickow_skret(&roznica, start_przod);
-						obrot_przed_skret = obecny_obrot;
-						skret = true;
-                        tick_start = 21;
+                        vTaskDelay(500/portTICK_PERIOD_MS);
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                        while((tickCount2 - tickCount) < tick_start) {
-                            sterowanie_silnikami("lewo");
+                        usuwanie_tickow_skret(&roznica, start_przod);
+                        obrot_przed_skret = obecny_obrot;
+                        skret = true;
+                        while(tickCount2 - tickCount < RIGHT_180DEG){
+                            sterowanie_silnikami("prawo");
                             pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         }
+                        obecny_obrot -= 180;
                         sterowanie_silnikami("stop");
-                        vTaskDelay(1000/portTICK_PERIOD_MS);
-                        //akcja = STOP;
-                        obecny_obrot = obecny_obrot + 90;
+                        vTaskDelay(500/portTICK_PERIOD_MS);
+                        akcja = OMIJANIE_PRAWO;
+                        start_omijania = true;
+                        break;
                     }
-                    for(int i = 1; i<4; i++){
+
+                    sterowanie_silnikami("przod");
+                    for(int i = 1; i < 4; i++){
                         if(Ultrasonic_data.Distance[i]/58 <= 10){
                             sterowanie_silnikami("stop");
-                            na_planszy = true;
+                            vTaskDelay(500/portTICK_PERIOD_MS);
                             usuwanie_tickow_skret(&roznica, start_przod);
 							obrot_przed_skret = obecny_obrot;
 							skret = true;
-                            //pcnt_unit_get_count(pcnt_unit, &stop_przod);
-                            //pozycja.x = pozycja.x + (stop_przod - start_przod)*cos(obecny_obrot*M_PI/180.0);   
-                            //pozycja.y = pozycja.y + (stop_przod - start_przod)*sin(obecny_obrot*M_PI/180.0);   
-                            // sterowanie_silnikami("tyl");
-                            // vTaskDelay(250/portTICK_PERIOD_MS); 
-                            // sterowanie_silnikami("stop");               
-                            tick_start = 21;
                             pcnt_unit_get_count(pcnt_unit, &tickCount);
                             pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                            while((tickCount2 - tickCount) < tick_start) {
+                            while(tickCount2 - tickCount < RIGHT_90DEG){
                                 sterowanie_silnikami("prawo");
                                 pcnt_unit_get_count(pcnt_unit, &tickCount2);
                             }
+                            obecny_obrot -=90;
                             sterowanie_silnikami("stop");
-                            vTaskDelay(1000/portTICK_PERIOD_MS);
-                            //akcja = STOP;
-                            obecny_obrot = obecny_obrot - 90;
+                            vTaskDelay(500/portTICK_PERIOD_MS);
+                            //przeszkoda_z_lewej = true;
                         }
                     }
-                   if(pozycja.y-20<(trasa*pozycja.x) && pozycja.y+20>(trasa*pozycja.x) && (sqrt(pozycja.x*pozycja.x + pozycja.y*pozycja.y)-sqrt(poprzednia_pozycja.x*poprzednia_pozycja.x + poprzednia_pozycja.y*poprzednia_pozycja.y))>2){
-                       usuwanie_tickow_skret(&roznica, start_przod);
-                       na_planszy = true;
-					    obrot_przed_skret = obecny_obrot;
-						skret = true;
-                       sterowanie_silnikami("stop");
-                       vTaskDelay(1000/portTICK_PERIOD_MS);
-                       if(obecny_obrot > kat_do_mety){
-                           tick_start = 21;
-                           pcnt_unit_get_count(pcnt_unit, &tickCount);
-                           pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                           while((tickCount2 - tickCount) < tick_start) {
-                               sterowanie_silnikami("prawo");
-                               pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                           }
-                           sterowanie_silnikami("stop");
-                       } else if (obecny_obrot < kat_do_mety) {
-                           tick_start = 21;
-                           pcnt_unit_get_count(pcnt_unit, &tickCount);
-                           pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                           while((tickCount2 - tickCount) < tick_start) {
-                               sterowanie_silnikami("lewo");
-                               pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                           }
-                           sterowanie_silnikami("stop"); 
-                           obecny_obrot = kat_do_mety;
-                           akcja = PROSTO;
-                       }
-                   }
+
+                    // if(Ultrasonic_data.Distance[0]/58<=50){
+                    //     przeszkoda_z_lewej = true;
+                    // }
+                    
+                    if(Ultrasonic_data.Distance[0]/58>=50 && przeszkoda_z_lewej){
+                        vTaskDelay(200/portTICK_PERIOD_MS);
+                        if(Ultrasonic_data.Distance[0]/58>=50){
+                            sterowanie_silnikami("stop");
+                            vTaskDelay(500/portTICK_PERIOD_MS);
+                            usuwanie_tickow_skret(&roznica, start_przod);
+                            obrot_przed_skret = obecny_obrot;
+                            skret = true;
+                            pcnt_unit_get_count(pcnt_unit, &tickCount);
+                            pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                            while(tickCount2-tickCount<LEFT_90DEG+3){
+                                sterowanie_silnikami("lewo");
+                                pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                            }
+                            obecny_obrot += 90;
+                            sterowanie_silnikami("stop");
+                            vTaskDelay(500/portTICK_PERIOD_MS);
+                            przeszkoda_z_lewej = false;
+                        }
+                        
+                    }
+
+                    if(pozycja.y-15<(trasa*pozycja.x) && pozycja.y+15>(trasa*pozycja.x) && (sqrt(pozycja.x*pozycja.x + pozycja.y*pozycja.y)-sqrt(poprzednia_pozycja.x*poprzednia_pozycja.x + poprzednia_pozycja.y*poprzednia_pozycja.y))>1){
+                        sterowanie_silnikami("stop");
+                        vTaskDelay(500/portTICK_PERIOD_MS);
+                        usuwanie_tickow_skret(&roznica, start_przod);
+                        obrot_przed_skret = obecny_obrot;
+                        skret = true;
+                        pcnt_unit_get_count(pcnt_unit, &tickCount);
+                        pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                        if(obecny_obrot > kat_do_mety){
+                            while(tickCount2-tickCount < RIGHT_90DEG){
+                                sterowanie_silnikami("prawo");
+                                pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                            }
+                            obecny_obrot -=90;
+                        } else {
+                            while(tickCount2-tickCount < LEFT_90DEG){
+                                sterowanie_silnikami("lewo");
+                                pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                            }
+                            obecny_obrot += 90;
+                        }
+                        sterowanie_silnikami("stop");
+                        vTaskDelay(500/portTICK_PERIOD_MS);
+                        start_omijania = true;
+                        akcja = PROSTO;
+                    }
+
                     break;
                 case STOP:
                     sterowanie_silnikami("stop");
@@ -1399,7 +1382,7 @@ void app_main()
                             obecny_obrot = obecny_obrot + 90;
                         }
                     }
-                   if(pozycja.y-20<(trasa*pozycja.x) && pozycja.y+20>(trasa*pozycja.x) && (sqrt(pozycja.x*pozycja.x + pozycja.y*pozycja.y)-sqrt(poprzednia_pozycja.x*poprzednia_pozycja.x + poprzednia_pozycja.y*poprzednia_pozycja.y))>2){
+                   if(pozycja.y-15<(trasa*pozycja.x) && pozycja.y+15>(trasa*pozycja.x) && (sqrt(pozycja.x*pozycja.x + pozycja.y*pozycja.y)-sqrt(poprzednia_pozycja.x*poprzednia_pozycja.x + poprzednia_pozycja.y*poprzednia_pozycja.y))>2){
                        na_planszy = true;
                         usuwanie_tickow_skret(&roznica, start_przod);
 						obrot_przed_skret = obecny_obrot;
@@ -1563,27 +1546,27 @@ void app_main()
                     skret = true;
                     sterowanie_silnikami("stop");
                     vTaskDelay(1000/portTICK_PERIOD_MS);
-                    if(obecny_obrot < 90 || obecny_obrot > 180){
+                    if(((int)obecny_obrot+180)%360 > 90){
                         tick_start = 21;
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         while((tickCount2 - tickCount) < tick_start) {
-                            sterowanie_silnikami("prawo");
+                            sterowanie_silnikami("lewo");
                             pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         }
                         sterowanie_silnikami("stop");
-                        obecny_obrot -= 90;
+                        obecny_obrot += 90;
                         akcja = AWARYJNY_JAZDA_PRAWO;
                     } else {
-                        tick_start = 38;
-                        pcnt_unit_get_count(pcnt_unit, &tickCount);
-                        pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                        while((tickCount2 - tickCount) < tick_start) {
-                            sterowanie_silnikami("prawo");
-                            pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                        }
+                        //tick_start = 38;
+                        //pcnt_unit_get_count(pcnt_unit, &tickCount);
+                        //pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                        //while((tickCount2 - tickCount) < tick_start) {
+                        //    sterowanie_silnikami("prawo");
+                        //    pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                        //}
                         sterowanie_silnikami("stop"); 
-                        obecny_obrot -= 180;
+                        //obecny_obrot -= 180;
                         akcja = AWARYJNY_JAZDA_LEWO;
                     }
                     jazda_do_granicy = false;
@@ -1622,11 +1605,11 @@ void app_main()
                             while(1);
                         }
                     } else {
-                        if(pseudotimer == 10000 && obroty_hall < 4){
+                        if(pseudotimer == 10000 && obroty_hall < 2){
                             usuwanie_tickow_skret(&roznica, start_przod);
                             obrot_przed_skret = obecny_obrot;
                             skret = true;
-                            tick_start = 21;
+                            tick_start = 20;
                             pcnt_unit_get_count(pcnt_unit, &tickCount);
                             pcnt_unit_get_count(pcnt_unit, &tickCount2);
                             while((tickCount2 - tickCount) < tick_start) {
@@ -1643,7 +1626,7 @@ void app_main()
                 }
 
                 for(int i = 1; i<4; i++){
-                   if(Ultrasonic_data.Distance[i]/58.0 <= 20.0){
+                   if(Ultrasonic_data.Distance[i]/58.0 <= 10.0){
 	                   sterowanie_silnikami("stop");
 	                   vTaskDelay(250/portTICK_PERIOD_MS);
 	                   // pcnt_unit_get_count(pcnt_unit, &stop_przod);
@@ -1678,16 +1661,20 @@ void app_main()
 
                 } else {
                     if(zygzak_start){
-                        tick_start = 21;
+                        sterowanie_silnikami("stop");
+                        vTaskDelay(500/portTICK_PERIOD_MS);
+                        usuwanie_tickow_skret(&roznica, start_przod);
+                        obrot_przed_skret = obecny_obrot;
+                        skret = true;
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                        while((tickCount2 - tickCount) < tick_start) {
+                        while((tickCount2 - tickCount) < RIGHT_90DEG-1) {
                             sterowanie_silnikami("prawo");
                             pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         }
                         obecny_obrot -= 90;
                         sterowanie_silnikami("stop");
-                        vTaskDelay(400/portTICK_PERIOD_MS);
+                        vTaskDelay(500/portTICK_PERIOD_MS);
                         zygzak_start = false;
                     }
                     if(!zygzak_waitfor_hall){
@@ -1706,15 +1693,16 @@ void app_main()
                             zygzak_waitfor_hall = false;
                             zygzak_start = true;
                             jazda_do_granicy = false;
-                            tick_start = 21;
-                           pcnt_unit_get_count(pcnt_unit, &tickCount);
-                           pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                           while((tickCount2 - tickCount) < tick_start) {
-                               sterowanie_silnikami("lewo");
-                               pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                           }
-                           obecny_obrot += 90;
+                        //     tick_start = 20;
+                        //    pcnt_unit_get_count(pcnt_unit, &tickCount);
+                        //    pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                        //    while((tickCount2 - tickCount) < tick_start) {
+                        //        sterowanie_silnikami("lewo");
+                        //        pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                        //    }
+                        //   obecny_obrot += 90;
                            pseudotimer = 0;
+                           obroty_hall = 0;
                            sterowanie_silnikami("stop"); 
                         } else {
                             pseudotimer++;
@@ -1746,11 +1734,11 @@ void app_main()
                                     while(1);
                                 }
                             } else {
-                                if(pseudotimer == 10000 && obroty_hall < 4){
+                                if(pseudotimer == 10000 && obroty_hall < 3){
                                     usuwanie_tickow_skret(&roznica, start_przod);
                                     obrot_przed_skret = obecny_obrot;
                                     skret = true;
-                                    tick_start = 21;
+                                    tick_start = 20;
                                     pcnt_unit_get_count(pcnt_unit, &tickCount);
                                     pcnt_unit_get_count(pcnt_unit, &tickCount2);
                                     while((tickCount2 - tickCount) < tick_start) {
@@ -1770,7 +1758,7 @@ void app_main()
                 for(int i = 1; i<4; i++){
                     if(Ultrasonic_data.Distance[i]/58.0 <= 20.0){
                         sterowanie_silnikami("stop");
-                        vTaskDelay(250/portTICK_PERIOD_MS);
+                        vTaskDelay(500/portTICK_PERIOD_MS);
                         akcja = AWARYJNY_OMIJANIE_LEWO;
                         zygzak_waitfor_hall = false;
                         zygzak_start = true;
@@ -1800,7 +1788,12 @@ void app_main()
 
                 } else {
                     if(zygzak_start){
-                        tick_start = 21;
+                        sterowanie_silnikami("stop");
+                        vTaskDelay(500/portTICK_PERIOD_MS);
+                        usuwanie_tickow_skret(&roznica, start_przod);
+                        obrot_przed_skret = obecny_obrot;
+                        skret = true;
+                        tick_start = 23;
                         pcnt_unit_get_count(pcnt_unit, &tickCount);
                         pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         while((tickCount2 - tickCount) < tick_start) {
@@ -1809,7 +1802,7 @@ void app_main()
                         }
                         sterowanie_silnikami("stop");
                         obecny_obrot += 90;
-                        vTaskDelay(200/portTICK_PERIOD_MS);
+                        vTaskDelay(500/portTICK_PERIOD_MS);
                         zygzak_start = false;
                     }
                     if(!zygzak_waitfor_hall){
@@ -1831,13 +1824,14 @@ void app_main()
                             jazda_do_granicy = false;
                             tick_start = 21;
                             pseudotimer=0;
-                           pcnt_unit_get_count(pcnt_unit, &tickCount);
-                           pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                           while((tickCount2 - tickCount) < tick_start) {
-                               sterowanie_silnikami("prawo");
-                               pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                           }
-                           obecny_obrot -= 90;
+                        //    pcnt_unit_get_count(pcnt_unit, &tickCount);
+                        //    pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                        //    while((tickCount2 - tickCount) < tick_start) {
+                        //        sterowanie_silnikami("prawo");
+                        //        pcnt_unit_get_count(pcnt_unit, &tickCount2);
+                        //    }
+                        //    obecny_obrot -= 90;
+                           obroty_hall = 0;
                            sterowanie_silnikami("stop"); 
                         } else {
                             pseudotimer++;
@@ -1869,11 +1863,11 @@ void app_main()
                                     while(1);
                                 }
                             } else {
-                                if(pseudotimer == 10000 && obroty_hall < 4){
+                                if(pseudotimer == 10000 && obroty_hall < 1){
                                     usuwanie_tickow_skret(&roznica, start_przod);
                                     obrot_przed_skret = obecny_obrot;
                                     skret = true;
-                                    tick_start = 21;
+                                    tick_start = 20;
                                     pcnt_unit_get_count(pcnt_unit, &tickCount);
                                     pcnt_unit_get_count(pcnt_unit, &tickCount2);
                                     while((tickCount2 - tickCount) < tick_start) {
@@ -1893,7 +1887,7 @@ void app_main()
                 for(int i = 1; i<4; i++){
                     if(Ultrasonic_data.Distance[i]/58.0 <= 20.0){
                         sterowanie_silnikami("stop");
-                        vTaskDelay(250/portTICK_PERIOD_MS);
+                        vTaskDelay(500/portTICK_PERIOD_MS);
                         akcja = AWARYJNY_OMIJANIE_PRAWO;
                         zygzak_waitfor_hall = false;
                         zygzak_start = true;
