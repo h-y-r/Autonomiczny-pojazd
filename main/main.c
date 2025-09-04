@@ -91,7 +91,7 @@ static uint16_t tx_handle;
 #define PCNT_HIGH_LIMIT 10240 // liczy do 5120 cm, czyli 51 m
 
 #define HALL_SAMPLE_COUNT 5
-#define HALL_THRESHOLD 170
+#define HALL_THRESHOLD 100
 #define HALL_CONSECUTIVE 3
 
 #define ODB_THRESHOLD 69
@@ -1120,6 +1120,10 @@ void app_main()
         bool zygzak_start = true;
         bool zygzak_waitfor_hall = false;
         bool zygzak_waitfor_hall_start = true;
+        bool zygzak_zjazd = false;
+        bool zygzak_consecutive = true;
+        //bool zygzak_zjazd_possible = false;
+        //bool zygzak_zjazd_possible_possible = false; //zjebany kod moment (powinni mnie z tych studiow wyjebac za okrucienstwo ktore tu robie)
         int pseudotimer = 0;
         //long long hall_offset;
 			
@@ -1598,6 +1602,10 @@ void app_main()
                     
         //						printf("%d\n", hall_adc_reading);
                     if(abs(hall_median) > HALL_THRESHOLD) {
+                        unsigned char buffer[20];
+                        int len = snprintf((char*)buffer, sizeof(buffer), "%d", hall_median);
+                        ble_uart_send((uint8_t*)buffer, len);
+                        usuwanie_tickow_skret(&roznica, start_przod);
                         hall_detections++;
                         if(hall_detections >= HALL_CONSECUTIVE) {
                             // True detection - handle finish line
@@ -1606,6 +1614,9 @@ void app_main()
                         }
                     } else {
                         if(pseudotimer == 10000 && obroty_hall < 2){
+                            unsigned char buffer[20];
+                            int len = snprintf((char*)buffer, sizeof(buffer), "%d", hall_median);
+                            ble_uart_send((uint8_t*)buffer, len);
                             usuwanie_tickow_skret(&roznica, start_przod);
                             obrot_przed_skret = obecny_obrot;
                             skret = true;
@@ -1649,14 +1660,39 @@ void app_main()
                     }
                     sterowanie_silnikami("przod");
                     pcnt_unit_get_count(pcnt_unit, &tickCount2);
-                    if(odb_kat_adc_reading < ODB_THRESHOLD && tickCount2>=tickCount+20){
-                        jazda_do_granicy = true;
-                        zygzak_waitfor_hall = true;
-                        zygzak_waitfor_hall_start = true;
+                    if(odb_kat_adc_reading < ODB_THRESHOLD){
+                        // if(zygzak_zjazd_possible_possible){
+                        //     zygzak_zjazd_possible = true;
+                        // }
+                        if(zygzak_consecutive){
+                            if(tickCount2 >= tickCount + 10){
+                                zygzak_zjazd = true;
+                            }
+                        }
+                        if(tickCount2>=tickCount+20 || zygzak_zjazd){
+                            jazda_do_granicy = true;
+                            zygzak_waitfor_hall = true;
+                            zygzak_waitfor_hall_start = true;
+                            zygzak_consecutive = true;
+                            zygzak_zjazd = false;
+                            // zygzak_zjazd_possible = false;
+                            // zygzak_zjazd_possible_possible = false;
+                        }
+                        
+                    } else {
+                        zygzak_consecutive = false;
+                        // zygzak_zjazd_possible_possible = true;
+                        // if(zygzak_zjazd_possible == true){
+                        //     zygzak_zjazd = true;
+                        // }
                     }
                     if(tickCount2 >= tickCount + 40){
                         jazda_do_granicy = true;
                         zygzak_start = true;
+                        zygzak_zjazd = false;
+                        // zygzak_zjazd_possible = false;
+                        // zygzak_zjazd_possible_possible = false;
+                        zygzak_consecutive = true;
                     }
 
                 } else {
@@ -1676,12 +1712,16 @@ void app_main()
                         sterowanie_silnikami("stop");
                         vTaskDelay(500/portTICK_PERIOD_MS);
                         zygzak_start = false;
+                        pcnt_unit_get_count(pcnt_unit, &tickCount);
                     }
                     if(!zygzak_waitfor_hall){
                         sterowanie_silnikami("przod");
+                        pcnt_unit_get_count(pcnt_unit, &tickCount2);
                         if(odb_kat_adc_reading < ODB_THRESHOLD){
                             zygzak_waitfor_hall = true;
                             zygzak_waitfor_hall_start = true;
+                        } else if(tickCount2 - tickCount > 100){
+                            zygzak_start = true;
                         }
                     } else {
                         if(zygzak_waitfor_hall_start){
@@ -1864,6 +1904,9 @@ void app_main()
                                 }
                             } else {
                                 if(pseudotimer == 10000 && obroty_hall < 1){
+                                    unsigned char buffer[20];
+                                    snprintf((char*)buffer, sizeof(buffer), "%d", hall_median);
+                                    ble_uart_send(buffer, sizeof(buffer));
                                     usuwanie_tickow_skret(&roznica, start_przod);
                                     obrot_przed_skret = obecny_obrot;
                                     skret = true;
