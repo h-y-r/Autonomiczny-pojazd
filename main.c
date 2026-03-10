@@ -601,15 +601,7 @@ int ble_gap_event_cb(struct ble_gap_event *event, void *arg) {
 static int uart_tx_cpf_cb(uint16_t conn_handle, uint16_t attr_handle,
                 struct ble_gatt_access_ctxt *ctxt, void *arg)
 {
-    /*
-     * This is the standard 7-byte data for the Characteristic Presentation Format Descriptor.
-     * We are defining the format as a UTF-8 string.
-     * Byte 0: Format (0x19 == UTF-8 string)
-     * Byte 1: Exponent (0)
-     * Bytes 2-3: Unit (0x2700 == unitless)
-     * Byte 4: Namespace (1 == Bluetooth SIG)
-     * Bytes 5-6: Description (0)
-     */
+
     static const uint8_t cpf_data[] = { 0x19, 0x00, 0x00, 0x27, 0x01, 0x00, 0x00 };
 
     return os_mbuf_append(ctxt->om, cpf_data, sizeof(cpf_data));
@@ -621,19 +613,16 @@ static const struct ble_gatt_svc_def gatt_svcs[] = {
         .uuid = BLE_UUID128_DECLARE(/* ... */),
         .characteristics = (struct ble_gatt_chr_def[]) {
             {
-                /* RX Characteristic (unchanged) */
                 .uuid = BLE_UUID128_DECLARE(/* ... */),
                 .access_cb = uart_rx_cb,
                 .flags = BLE_GATT_CHR_F_WRITE_NO_RSP | BLE_GATT_CHR_F_WRITE,
             },
             {
-                /* TX Characteristic (MODIFIED) */
                 .uuid = BLE_UUID128_DECLARE(/* ... */),
                 .access_cb = uart_tx_cb,
                 .val_handle = &tx_handle,
                 .flags = BLE_GATT_CHR_F_NOTIFY,
 
-                // --- This is the new part ---
                 .descriptors = (struct ble_gatt_dsc_def[]) {
                     {
                         .uuid = BLE_UUID16_DECLARE(0x2904),
@@ -1134,7 +1123,7 @@ void app_main()
         bool zygzak_zjazd = false;
         bool zygzak_consecutive = true;
         //bool zygzak_zjazd_possible = false;
-        //bool zygzak_zjazd_possible_possible = false; //zjebany kod moment (powinni mnie z tych studiow wyjebac za okrucienstwo ktore tu robie)
+        //bool zygzak_zjazd_possible_possible = false; 
         int pseudotimer = 0;
         //long long hall_offset;
 			
